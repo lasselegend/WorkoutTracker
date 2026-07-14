@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#121214" />
+<title>Iron Log</title>
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Iron Log" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #121214;
+    --panel: #1B1B1F;
+    --panel-raised: #222227;
+    --line: #313136;
+    --chalk: #ECEAE4;
+    --chalk-dim: #9C9BA0;
+    --steel: #5C7A99;
+    --steel-bright: #7FA3C7;
+    --gold: #D6A93C;
+    --danger: #B4543F;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--chalk);
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior-y: none;
+  }
+  .display {
+    font-family: 'Oswald', 'Inter', sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  #app { max-width: 480px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
+
+  .header { padding: max(20px, env(safe-area-inset-top)) 18px 14px; border-bottom: 1px solid var(--line); }
+  .header-row { display: flex; align-items: center; gap: 8px; }
+  .header h1 { font-size: 19px; margin: 0; }
+  .header .sub { font-size: 12px; color: var(--chalk-dim); margin-top: 3px; }
+
+  .content { flex: 1; overflow-y: auto; padding: 16px 16px 120px; }
+
+  .empty { text-align: center; padding: 56px 20px; color: var(--chalk-dim); }
+  .empty .icon { font-size: 34px; margin-bottom: 12px; opacity: 0.6; }
+  .empty .title { font-size: 15px; color: var(--chalk); margin-bottom: 4px; }
+  .empty .sub2 { font-size: 13px; }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 10px; animation: rise .28s ease-out both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px);} to { opacity:1; transform: translateY(0);} }
+
+  .card-head { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 13px 14px; background: transparent; border: none; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+  .card-head .left { display: flex; align-items: center; gap: 10px; }
+  .badge { width: 34px; height: 34px; border-radius: 8px; background: var(--panel-raised); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--gold); flex-shrink: 0; }
+  .date-txt { font-size: 14px; color: var(--chalk); }
+  .meta-txt { font-size: 12px; color: var(--chalk-dim); }
+  .chev { color: var(--chalk-dim); }
+
+  .card-body { padding: 0 14px 14px; border-top: 1px solid var(--line); }
+  .ex-block { margin-top: 10px; }
+  .ex-name { font-size: 13px; font-weight: 600; margin-bottom: 4px; color: var(--chalk); }
+  .set-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 12px; background: var(--panel-raised); border: 1px solid var(--line); border-radius: 7px; padding: 3px 7px; color: var(--chalk-dim); }
+
+  .row-btns { display: flex; gap: 8px; margin-top: 12px; }
+  .btn-sm { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; padding: 8px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--chalk); cursor: pointer; font-family: inherit; }
+  .btn-sm.danger { color: var(--danger); }
+  .btn-sm:active, .icon-btn:active, .fab:active, .primary-btn:active { transform: scale(0.96); }
+
+  .icon-btn { width: 34px; height: 34px; border-radius: 9px; background: transparent; border: 1px solid var(--line); color: var(--chalk-dim); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .icon-btn.danger { color: var(--danger); }
+
+  .pr-top { display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 14px 0; }
+  .pr-name { font-size: 14px; font-weight: 600; color: var(--chalk); }
+  .pr-meta { font-size: 11px; color: var(--chalk-dim); margin-top: 2px; }
+  .pr-actions { display: flex; gap: 4px; }
+  .pr-weight { display: flex; align-items: baseline; gap: 6px; padding: 8px 14px 0; }
+  .pr-weight .num { font-size: 26px; font-weight: 700; color: var(--gold); }
+  .pr-weight .unit { font-size: 12px; color: var(--chalk-dim); }
+  .plates { display: flex; gap: 2px; height: 7px; padding: 8px 14px 14px; }
+  .plate { flex: 1; border-radius: 2px; background: var(--line); }
+  .plate.filled { background: var(--gold); }
+
+  .fab { position: fixed; right: calc(50% - 196px); bottom: 84px; width: 52px; height: 52px; border-radius: 16px; border: none; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 20px rgba(0,0,0,0.4); cursor: pointer; color: #0F1216; font-size: 24px; }
+
+  .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  .bottom-nav-inner { max-width: 480px; margin: 0 auto; display: flex; }
+  .nav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 0 12px; background: transparent; border: none; color: var(--chalk-dim); cursor: pointer; font-family: inherit; }
+  .nav-btn.active { color: var(--gold); }
+  .nav-btn .ic { font-size: 18px; }
+  .nav-btn .lb { font-size: 10px; }
+
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 50; display: flex; align-items: flex-end; }
+  .sheet { background: var(--bg); width: 100%; max-height: 92vh; overflow-y: auto; border-top-left-radius: 20px; border-top-right-radius: 20px; border-top: 1px solid var(--line); padding: 16px 16px calc(28px + env(safe-area-inset-bottom)); animation: sheetUp .32s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes sheetUp { from { transform: translateY(100%);} to { transform: translateY(0);} }
+  .grabber { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 16px; }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+  .sheet-head h2 { font-size: 20px; margin: 0; }
+
+  label.field { display: block; }
+  label.field .lbl { font-size: 11px; color: var(--chalk-dim); display: block; margin-bottom: 5px; }
+  .input { width: 100%; background: var(--panel-raised); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; color: var(--chalk); font-size: 15px; font-family: inherit; }
+  .input.mono-input { font-family: 'JetBrains Mono', monospace; }
+  input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.7); }
+
+  .two-col { display: flex; gap: 10px; margin-bottom: 16px; }
+  .two-col > div:first-child { flex: 1; }
+  .two-col > div:last-child { width: 96px; }
+
+  .ex-editor { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+  .ex-editor-top { display: flex; gap: 8px; align-items: flex-end; }
+  .ex-editor-top .field { flex: 1; }
+
+  .set-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .set-idx { width: 20px; font-size: 12px; color: var(--chalk-dim); flex-shrink: 0; }
+  .set-input { flex: 1; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; color: var(--chalk); font-size: 14px; text-align: center; font-family: 'JetBrains Mono', monospace; }
+  .set-x { color: var(--chalk-dim); font-size: 12px; }
+  .set-remove { color: var(--chalk-dim); flex-shrink: 0; padding: 4px; background: none; border: none; cursor: pointer; }
+
+  .add-set-btn, .add-ex-btn { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--steel-bright); padding: 4px 2px; margin-top: 2px; background: none; border: none; cursor: pointer; font-family: inherit; }
+  .add-ex-btn { width: 100%; justify-content: center; padding: 12px; border-radius: 12px; border: 1px dashed var(--line); font-size: 13px; margin-top: 2px; }
+
+  .primary-btn { width: 100%; margin-top: 18px; padding: 14px; border-radius: 12px; border: none; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .primary-btn:disabled { background: var(--panel-raised) !important; color: var(--chalk-dim) !important; cursor: not-allowed; }
+
+  a { color: var(--steel-bright); }
+  :focus-visible { outline: 2px solid var(--steel-bright); outline-offset: 2px; }
+  ::-webkit-scrollbar { display: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card, .sheet { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+/* ---------- storage ---------- */
+const SKEY = 'ironlog_sessions';
+const PKEY = 'ironlog_prs';
+const load = (k) => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } };
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+let sessions = load(SKEY);
+let prs = load(PKEY);
+let tab = 'log';
+let modal = null; // { type: 'session'|'pr', data: {...} | null }
+let openCardIds = new Set();
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+};
+const fmtDate = (iso) => {
+  if (!iso) return '';
+  const [y,m,d] = iso.split('-');
+  return `${d}/${m}/${y.slice(2)}`;
+};
+const esc = (s) => (s ?? '').toString().replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* icons (inline svg strings, lucide-style, stroke based) */
+const ic = {
+  dumbbell: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.4 14.4 9.6 9.6"/><path d="M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z"/><path d="m21.5 21.5-1.4-1.4"/><path d="M3.9 3.9 2.5 2.5"/><path d="M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z"/></svg>`,
+  plus: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>`,
+  x: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,
+  pencil: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>`,
+  trash: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`,
+  chevDown: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`,
+  chevRight: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`,
+  trophy: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0Z"/><path d="M17 5h3a2 2 0 0 1-2 4h-1"/><path d="M7 5H4a2 2 0 0 0 2 4h1"/></svg>`,
+  calendar: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>`,
+  calendarBig: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>`,
+  trophyBig: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0Z"/><path d="M17 5h3a2 2 0 0 1-2 4h-1"/><path d="M7 5H4a2 2 0 0 0 2 4h1"/></svg>`,
+};
+
+/* ---------- render ---------- */
+function render() {
+  const app = document.getElementById('app');
+  app.innerHTML = `
+    <div class="header">
+      <div class="header-row">
+        <span style="color:var(--steel-bright)">${ic.dumbbell}</span>
+        <h1 class="display">Iron Log</h1>
+      </div>
+      <div class="sub">${sessions.length} session${sessions.length !== 1 ? 's' : ''} logged</div>
+    </div>
+    <div class="content" id="content"></div>
+    <button class="fab" id="fabBtn" style="background:${tab==='log' ? 'var(--steel)' : 'var(--gold)'}" aria-label="Add">${ic.plus}</button>
+    <div class="bottom-nav">
+      <div class="bottom-nav-inner">
+        <button class="nav-btn ${tab==='log'?'active':''}" data-tab="log"><span class="ic">${ic.calendar}</span><span class="lb display">Log</span></button>
+        <button class="nav-btn ${tab==='prs'?'active':''}" data-tab="prs"><span class="ic">${ic.trophy}</span><span class="lb display">PRs</span></button>
+      </div>
+    </div>
+    ${modal ? renderModal() : ''}
+  `;
+  renderContent();
+  attachRootListeners();
+}
+
+function renderContent() {
+  const content = document.getElementById('content');
+  if (tab === 'log') {
+    if (sessions.length === 0) {
+      content.innerHTML = emptyState(ic.calendarBig, 'No sessions yet', 'Tap + to log your first workout.');
+      return;
+    }
+    content.innerHTML = sessions.map(sessionCardHTML).join('');
+  } else {
+    if (prs.length === 0) {
+      content.innerHTML = emptyState(ic.trophyBig, 'No PRs yet', 'Tap + to record your best lift.');
+      return;
+    }
+    const maxWeight = Math.max(...prs.map(p => Number(p.weight) || 0), 0);
+    const sorted = [...prs].sort((a,b) => Number(b.weight) - Number(a.weight));
+    content.innerHTML = sorted.map(p => prCardHTML(p, maxWeight)).join('');
+  }
+  attachContentListeners();
+}
+
+function emptyState(icon, title, sub) {
+  return `<div class="empty"><div class="icon" style="color:var(--chalk-dim)">${icon}</div><div class="title display">${title}</div><div class="sub2">${sub}</div></div>`;
+}
+
+function sessionCardHTML(s) {
+  const open = openCardIds.has(s.id);
+  return `
+  <div class="card" data-session-card="${s.id}">
+    <button class="card-head" data-toggle-session="${s.id}">
+      <div class="left">
+        <div class="badge">${s.label ? esc(s.label[0].toUpperCase()) : '•'}</div>
+        <div>
+          <div class="date-txt mono">${fmtDate(s.date)}</div>
+          <div class="meta-txt">${s.exercises.length} exercise${s.exercises.length!==1?'s':''}${s.label ? ' · Session '+esc(s.label) : ''}</div>
+        </div>
+      </div>
+      <span class="chev">${open ? ic.chevDown : ic.chevRight}</span>
+    </button>
+    ${open ? `
+    <div class="card-body">
+      ${s.exercises.map(ex => `
+        <div class="ex-block">
+          <div class="ex-name">${esc(ex.name)}</div>
+          <div class="set-chips">
+            ${ex.sets.map(st => `<span class="chip mono">${esc(st.reps || '—')}×${esc(st.weight || '—')}</span>`).join('')}
+          </div>
+        </div>
+      `).join('')}
+      <div class="row-btns">
+        <button class="btn-sm" data-edit-session="${s.id}">${ic.pencil} Edit</button>
+        <button class="btn-sm danger" data-delete-session="${s.id}">${ic.trash} Delete</button>
+      </div>
+    </div>` : ''}
+  </div>`;
+}
+
+function prCardHTML(p, maxWeight) {
+  const pct = maxWeight ? Math.max(14, (Number(p.weight) / maxWeight) * 100) : 20;
+  const filled = Math.round((pct/100) * 24);
+  return `
+  <div class="card">
+    <div class="pr-top">
+      <div>
+        <div class="pr-name">${esc(p.exercise)}</div>
+        <div class="pr-meta">${p.date ? fmtDate(p.date) : 'no date'}${p.reps ? ' · '+esc(p.reps)+' rep'+(p.reps==1?'':'s') : ''}</div>
+      </div>
+      <div class="pr-actions">
+        <button class="icon-btn" data-edit-pr="${p.id}">${ic.pencil}</button>
+        <button class="icon-btn danger" data-delete-pr="${p.id}">${ic.trash}</button>
+      </div>
+    </div>
+    <div class="pr-weight"><span class="num mono">${esc(p.weight)}</span><span class="unit">kg</span></div>
+    <div class="plates">${Array.from({length:24}).map((_,i) => `<span class="plate ${i<filled?'filled':''}"></span>`).join('')}</div>
+  </div>`;
+}
+
+/* ---------- modal (session / PR forms) ---------- */
+let draftExercises = [];
+let draftDate = '';
+let draftLabel = '';
+let draftPR = { exercise: '', weight: '', reps: '', date: '' };
+
+function openSessionModal(session) {
+  draftDate = session?.date || todayISO();
+  draftLabel = session?.label || '';
+  draftExercises = session ? JSON.parse(JSON.stringify(session.exercises)) : [{ id: uid(), name: '', sets: [{reps:'',weight:''}] }];
+  modal = { type: 'session', editingId: session?.id || null };
+  render();
+}
+function openPRModal(pr) {
+  draftPR = pr ? { ...pr } : { exercise: '', weight: '', reps: '', date: todayISO() };
+  modal = { type: 'pr', editingId: pr?.id || null };
+  render();
+}
+function closeModal() { modal = null; render(); }
+
+function renderModal() {
+  if (modal.type === 'session') return sessionModalHTML();
+  return prModalHTML();
+}
+
+function sessionModalHTML() {
+  const canSave = draftDate && draftExercises.some(e => e.name.trim());
+  return `
+  <div class="overlay" id="overlayClose">
+    <div class="sheet" onclick="event.stopPropagation()">
+      <div class="grabber"></div>
+      <div class="sheet-head">
+        <h2 class="display">${modal.editingId ? 'Edit session' : 'New session'}</h2>
+        <button class="icon-btn" id="closeModalBtn">${ic.x}</button>
+      </div>
+      <div class="two-col">
+        <div>
+          <label class="field"><span class="lbl display">Date</span>
+            <input class="input" type="date" id="dateInput" value="${esc(draftDate)}" />
+          </label>
+        </div>
+        <div>
+          <label class="field"><span class="lbl display">Session</span>
+            <input class="input" type="text" id="labelInput" placeholder="A" value="${esc(draftLabel)}" />
+          </label>
+        </div>
+      </div>
+      <div id="exercisesWrap">
+        ${draftExercises.map((ex, i) => exerciseEditorHTML(ex, i)).join('')}
+      </div>
+      <button class="add-ex-btn" id="addExerciseBtn">${ic.plus} Add exercise</button>
+      <button class="primary-btn display" id="saveSessionBtn" style="background:${canSave?'var(--steel)':'var(--panel-raised)'};color:${canSave?'#0F1216':'var(--chalk-dim)'}" ${canSave?'':'disabled'}>Save session</button>
+    </div>
+  </div>`;
+}
+
+function exerciseEditorHTML(ex, i) {
+  return `
+  <div class="ex-editor" data-ex-idx="${i}">
+    <div class="ex-editor-top">
+      <label class="field"><span class="lbl display">Exercise</span>
+        <input class="input" type="text" placeholder="e.g. Back Squat" data-ex-name="${i}" value="${esc(ex.name)}" />
+      </label>
+      <button class="icon-btn danger" data-remove-ex="${i}">${ic.trash}</button>
+    </div>
+    ${ex.sets.map((s, j) => `
+      <div class="set-row">
+        <span class="set-idx mono">${j+1}</span>
+        <input class="set-input" inputmode="decimal" placeholder="reps" data-ex="${i}" data-set="${j}" data-field="reps" value="${esc(s.reps)}" />
+        <span class="set-x">×</span>
+        <input class="set-input" inputmode="decimal" placeholder="kg" data-ex="${i}" data-set="${j}" data-field="weight" value="${esc(s.weight)}" />
+        <button class="set-remove" data-remove-set="${i}:${j}">${ic.x}</button>
+      </div>
+    `).join('')}
+    <button class="add-set-btn" data-add-set="${i}">${ic.plus} Add set</button>
+  </div>`;
+}
+
+function prModalHTML() {
+  const canSave = draftPR.exercise.trim() && draftPR.weight !== '';
+  return `
+  <div class="overlay" id="overlayClose">
+    <div class="sheet" onclick="event.stopPropagation()">
+      <div class="grabber"></div>
+      <div class="sheet-head">
+        <h2 class="display">${modal.editingId ? 'Edit PR' : 'New PR'}</h2>
+        <button class="icon-btn" id="closeModalBtn">${ic.x}</button>
+      </div>
+      <label class="field" style="margin-bottom:12px"><span class="lbl display">Exercise</span>
+        <input class="input" type="text" id="prExercise" placeholder="e.g. Deadlift" value="${esc(draftPR.exercise)}" />
+      </label>
+      <div class="two-col" style="align-items:flex-start">
+        <div>
+          <label class="field"><span class="lbl display">Weight (kg)</span>
+            <input class="input mono-input" type="number" inputmode="decimal" id="prWeight" placeholder="110" value="${esc(draftPR.weight)}" />
+          </label>
+        </div>
+        <div style="width:auto;flex:1">
+          <label class="field"><span class="lbl display">Reps</span>
+            <input class="input mono-input" type="number" inputmode="decimal" id="prReps" placeholder="1" value="${esc(draftPR.reps)}" />
+          </label>
+        </div>
+      </div>
+      <label class="field" style="margin-top:12px"><span class="lbl display">Date</span>
+        <input class="input" type="date" id="prDate" value="${esc(draftPR.date)}" />
+      </label>
+      <button class="primary-btn display" id="savePRBtn" style="background:${canSave?'var(--gold)':'var(--panel-raised)'};color:${canSave?'#211A08':'var(--chalk-dim)'}" ${canSave?'':'disabled'}>Save PR</button>
+    </div>
+  </div>`;
+}
+
+/* ---------- listeners ---------- */
+function attachRootListeners() {
+  document.getElementById('fabBtn').onclick = () => tab === 'log' ? openSessionModal(null) : openPRModal(null);
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.onclick = () => { tab = btn.dataset.tab; render(); };
+  });
+
+  if (modal) {
+    const overlay = document.getElementById('overlayClose');
+    if (overlay) overlay.onclick = closeModal;
+    const closeBtn = document.getElementById('closeModalBtn');
+    if (closeBtn) closeBtn.onclick = closeModal;
+
+    if (modal.type === 'session') attachSessionModalListeners();
+    else attachPRModalListeners();
+  }
+}
+
+function attachContentListeners() {
+  document.querySelectorAll('[data-toggle-session]').forEach(el => {
+    el.onclick = () => {
+      const id = el.dataset.toggleSession;
+      if (openCardIds.has(id)) openCardIds.delete(id); else openCardIds.add(id);
+      renderContent();
+    };
+  });
+  document.querySelectorAll('[data-edit-session]').forEach(el => {
+    el.onclick = () => openSessionModal(sessions.find(s => s.id === el.dataset.editSession));
+  });
+  document.querySelectorAll('[data-delete-session]').forEach(el => {
+    el.onclick = () => {
+      if (confirm('Delete this session?')) {
+        sessions = sessions.filter(s => s.id !== el.dataset.deleteSession);
+        save(SKEY, sessions);
+        render();
+      }
+    };
+  });
+  document.querySelectorAll('[data-edit-pr]').forEach(el => {
+    el.onclick = () => openPRModal(prs.find(p => p.id === el.dataset.editPr));
+  });
+  document.querySelectorAll('[data-delete-pr]').forEach(el => {
+    el.onclick = () => {
+      if (confirm('Delete this PR?')) {
+        prs = prs.filter(p => p.id !== el.dataset.deletePr);
+        save(PKEY, prs);
+        render();
+      }
+    };
+  });
+}
+
+function attachSessionModalListeners() {
+  document.getElementById('dateInput').oninput = (e) => { draftDate = e.target.value; refreshSaveState(); };
+  document.getElementById('labelInput').oninput = (e) => { draftLabel = e.target.value; };
+
+  document.querySelectorAll('[data-ex-name]').forEach(el => {
+    el.oninput = (e) => { draftExercises[el.dataset.exName].name = e.target.value; refreshSaveState(); };
+  });
+  document.querySelectorAll('[data-remove-ex]').forEach(el => {
+    el.onclick = () => { draftExercises.splice(Number(el.dataset.removeEx), 1); rerenderExercises(); };
+  });
+  document.querySelectorAll('[data-add-set]').forEach(el => {
+    el.onclick = () => { draftExercises[Number(el.dataset.addSet)].sets.push({reps:'',weight:''}); rerenderExercises(); };
+  });
+  document.querySelectorAll('[data-remove-set]').forEach(el => {
+    el.onclick = () => {
+      const [i,j] = el.dataset.removeSet.split(':').map(Number);
+      draftExercises[i].sets.splice(j,1);
+      rerenderExercises();
+    };
+  });
+  document.querySelectorAll('.set-input').forEach(el => {
+    el.oninput = (e) => {
+      const i = Number(el.dataset.ex), j = Number(el.dataset.set), f = el.dataset.field;
+      draftExercises[i].sets[j][f] = e.target.value;
+    };
+  });
+  document.getElementById('addExerciseBtn').onclick = () => {
+    draftExercises.push({ id: uid(), name: '', sets: [{reps:'',weight:''}] });
+    rerenderExercises();
+  };
+  const saveBtn = document.getElementById('saveSessionBtn');
+  saveBtn.onclick = () => {
+    if (saveBtn.disabled) return;
+    const cleaned = draftExercises
+      .filter(e => e.name.trim())
+      .map(e => ({ ...e, sets: e.sets.filter(s => s.reps !== '' || s.weight !== '') }))
+      .filter(e => e.sets.length > 0);
+    const session = { id: modal.editingId || uid(), date: draftDate, label: draftLabel.trim(), exercises: cleaned };
+    const exists = sessions.some(s => s.id === session.id);
+    sessions = exists ? sessions.map(s => s.id === session.id ? session : s) : [session, ...sessions];
+    sessions.sort((a,b) => a.date < b.date ? 1 : -1);
+    save(SKEY, sessions);
+    modal = null;
+    render();
+  };
+}
+
+function rerenderExercises() {
+  document.getElementById('exercisesWrap').innerHTML = draftExercises.map((ex,i) => exerciseEditorHTML(ex,i)).join('');
+  attachSessionModalListeners();
+  refreshSaveState();
+}
+
+function refreshSaveState() {
+  const canSave = draftDate && draftExercises.some(e => e.name.trim());
+  const btn = document.getElementById('saveSessionBtn');
+  if (!btn) return;
+  btn.disabled = !canSave;
+  btn.style.background = canSave ? 'var(--steel)' : 'var(--panel-raised)';
+  btn.style.color = canSave ? '#0F1216' : 'var(--chalk-dim)';
+}
+
+function attachPRModalListeners() {
+  document.getElementById('prExercise').oninput = (e) => { draftPR.exercise = e.target.value; refreshPRSaveState(); };
+  document.getElementById('prWeight').oninput = (e) => { draftPR.weight = e.target.value; refreshPRSaveState(); };
+  document.getElementById('prReps').oninput = (e) => { draftPR.reps = e.target.value; };
+  document.getElementById('prDate').oninput = (e) => { draftPR.date = e.target.value; };
+  const saveBtn = document.getElementById('savePRBtn');
+  saveBtn.onclick = () => {
+    if (saveBtn.disabled) return;
+    const pr = { id: modal.editingId || uid(), exercise: draftPR.exercise.trim(), weight: draftPR.weight, reps: draftPR.reps, date: draftPR.date };
+    const exists = prs.some(p => p.id === pr.id);
+    prs = exists ? prs.map(p => p.id === pr.id ? pr : p) : [pr, ...prs];
+    save(PKEY, prs);
+    modal = null;
+    render();
+  };
+}
+function refreshPRSaveState() {
+  const canSave = draftPR.exercise.trim() && draftPR.weight !== '';
+  const btn = document.getElementById('savePRBtn');
+  if (!btn) return;
+  btn.disabled = !canSave;
+  btn.style.background = canSave ? 'var(--gold)' : 'var(--panel-raised)';
+  btn.style.color = canSave ? '#211A08' : 'var(--chalk-dim)';
+}
+
+/* ---------- init ---------- */
+render();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
