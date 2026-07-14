@@ -1,6 +1,6 @@
 {
-  "name": "Iron Log — Workout Tracker",
-  "short_name": "Iron Log",
+  "name": "Mid-Machine — Workout Tracker",
+  "short_name": "Mid-Machine",
   "description": "Log workouts and track personal best lifts.",
   "start_url": "./index.html",
   "scope": "./",
