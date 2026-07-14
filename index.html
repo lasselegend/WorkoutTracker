@@ -234,7 +234,7 @@ const saveRaw = (key, val) => localStorage.setItem(key, JSON.stringify(val));
 
 let profiles = loadRaw(PROFILES_KEY, null);
 if (!profiles) {
-  profiles = [{ id: 'me', name: 'You' }, { id: 'partner', name: 'Girlfriend' }];
+  profiles = [{ id: 'me', name: 'You' }, { id: 'partner', name: 'Agnes' }];
   saveRaw(PROFILES_KEY, profiles);
 }
 let activeProfileId = loadRaw(ACTIVE_PROFILE_KEY, profiles[0].id);
