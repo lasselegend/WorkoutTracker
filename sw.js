@@ -1,9 +1,12 @@
-const CACHE = 'iron-log-v1';
+const CACHE = 'mid-machine-v3';
 const ASSETS = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));
-  self.skipWaiting();
+  // Do NOT auto-activate: stay "waiting" until the page confirms the user
+  // wants to update (see the SKIP_WAITING message handler below). This is
+  // what lets us show an "Update available" prompt instead of silently
+  // swapping the app out from under the user mid-session.
 });
 
 self.addEventListener('activate', (e) => {
@@ -11,6 +14,13 @@ self.addEventListener('activate', (e) => {
     caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
   );
   self.clients.claim();
+});
+
+// The page sends this once the user taps "Update" in the in-app prompt.
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('fetch', (e) => {
