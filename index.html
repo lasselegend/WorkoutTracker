@@ -4,12 +4,12 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#121214" />
-<title>Iron Log</title>
+<title>Mid-Machine</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="apple-touch-icon" href="icons/icon-192.png" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="Iron Log" />
+<meta name="apple-mobile-web-app-title" content="Mid-Machine" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
 <style>
@@ -138,6 +138,67 @@
   @media (prefers-reduced-motion: reduce) {
     .card, .sheet { animation: none; }
   }
+
+  #updateToast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 60;
+    width: calc(100% - 32px);
+    max-width: 448px;
+    background: var(--panel-raised);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px 12px 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    box-shadow: 0 10px 24px rgba(0,0,0,0.45);
+    animation: toastUp .3s cubic-bezier(.2,.8,.2,1) both;
+  }
+  @keyframes toastUp { from { opacity: 0; transform: translateX(-50%) translateY(14px);} to { opacity: 1; transform: translateX(-50%) translateY(0);} }
+  #updateToast .msg { font-size: 13px; color: var(--chalk); }
+  #updateToast .msg .sub3 { font-size: 11px; color: var(--chalk-dim); margin-top: 1px; }
+  #updateToast .actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  #updateNowBtn {
+    background: var(--gold);
+    color: #211A08;
+    border: none;
+    border-radius: 9px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: 'Oswald', sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+  }
+  #dismissUpdateBtn {
+    background: none;
+    border: none;
+    color: var(--chalk-dim);
+    padding: 8px;
+    cursor: pointer;
+  }
+
+  .profile-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+  .profile-pills { display: flex; gap: 6px; flex: 1; overflow-x: auto; }
+  .profile-pill {
+    flex-shrink: 0;
+    font-family: 'Oswald', sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    font-size: 11px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--chalk-dim);
+    cursor: pointer;
+  }
+  .profile-pill.active { border-color: var(--gold); color: var(--gold); background: var(--panel-raised); }
 </style>
 </head>
 <body>
@@ -145,16 +206,68 @@
 
 <script>
 /* ---------- storage ---------- */
-const SKEY = 'ironlog_sessions';
-const PKEY = 'ironlog_prs';
-const load = (k) => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } };
-const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const PROFILES_KEY = 'mm_profiles';
+const ACTIVE_PROFILE_KEY = 'mm_active_profile';
+const sKey = (pid) => `mm_sessions_${pid}`;
+const pKey = (pid) => `mm_prs_${pid}`;
 
-let sessions = load(SKEY);
-let prs = load(PKEY);
+function loadRaw(key, fallback) {
+  const v = localStorage.getItem(key);
+  if (v === null) return fallback;
+  try { return JSON.parse(v); } catch { return fallback; }
+}
+const saveRaw = (key, val) => localStorage.setItem(key, JSON.stringify(val));
+
+// One-time migration: this app used to be single-profile (called "Iron Log"),
+// storing everything under ironlog_sessions / ironlog_prs. Bring that data
+// forward into the new "You" profile so nothing is lost on this update.
+(function migrateLegacyData() {
+  const legacySessions = loadRaw('ironlog_sessions', null);
+  if (legacySessions && localStorage.getItem(sKey('me')) === null) {
+    saveRaw(sKey('me'), legacySessions);
+  }
+  const legacyPRs = loadRaw('ironlog_prs', null);
+  if (legacyPRs && localStorage.getItem(pKey('me')) === null) {
+    saveRaw(pKey('me'), legacyPRs);
+  }
+})();
+
+let profiles = loadRaw(PROFILES_KEY, null);
+if (!profiles) {
+  profiles = [{ id: 'me', name: 'You' }, { id: 'partner', name: 'Girlfriend' }];
+  saveRaw(PROFILES_KEY, profiles);
+}
+let activeProfileId = loadRaw(ACTIVE_PROFILE_KEY, profiles[0].id);
+if (!profiles.some(p => p.id === activeProfileId)) activeProfileId = profiles[0].id;
+
+const load = (k) => loadRaw(k, []);
+const save = (k, v) => saveRaw(k, v);
+
+let sessions = load(sKey(activeProfileId));
+let prs = load(pKey(activeProfileId));
 let tab = 'log';
 let modal = null; // { type: 'session'|'pr', data: {...} | null }
 let openCardIds = new Set();
+
+function switchProfile(pid) {
+  if (pid === activeProfileId) return;
+  activeProfileId = pid;
+  saveRaw(ACTIVE_PROFILE_KEY, pid);
+  sessions = load(sKey(pid));
+  prs = load(pKey(pid));
+  openCardIds = new Set();
+  render();
+}
+
+function renameActiveProfile() {
+  const current = profiles.find(p => p.id === activeProfileId);
+  const name = prompt('Rename this profile', current.name);
+  if (name && name.trim()) {
+    current.name = name.trim().slice(0, 24);
+    saveRaw(PROFILES_KEY, profiles);
+    render();
+  }
+}
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const todayISO = () => {
@@ -190,9 +303,15 @@ function render() {
     <div class="header">
       <div class="header-row">
         <span style="color:var(--steel-bright)">${ic.dumbbell}</span>
-        <h1 class="display">Iron Log</h1>
+        <h1 class="display">Mid-Machine</h1>
       </div>
-      <div class="sub">${sessions.length} session${sessions.length !== 1 ? 's' : ''} logged</div>
+      <div class="profile-row">
+        <div class="profile-pills">
+          ${profiles.map(p => `<button class="profile-pill ${p.id === activeProfileId ? 'active' : ''}" data-profile="${p.id}">${esc(p.name)}</button>`).join('')}
+        </div>
+        <button class="icon-btn" id="renameProfileBtn" aria-label="Rename profile">${ic.pencil}</button>
+      </div>
+      <div class="sub">${sessions.length} session${sessions.length !== 1 ? 's' : ''} logged · ${esc(profiles.find(p => p.id === activeProfileId)?.name || '')}</div>
     </div>
     <div class="content" id="content"></div>
     <button class="fab" id="fabBtn" style="background:${tab==='log' ? 'var(--steel)' : 'var(--gold)'}" aria-label="Add">${ic.plus}</button>
@@ -401,6 +520,11 @@ function attachRootListeners() {
   document.querySelectorAll('.nav-btn').forEach(btn => {
     btn.onclick = () => { tab = btn.dataset.tab; render(); };
   });
+  document.querySelectorAll('[data-profile]').forEach(btn => {
+    btn.onclick = () => switchProfile(btn.dataset.profile);
+  });
+  const renameBtn = document.getElementById('renameProfileBtn');
+  if (renameBtn) renameBtn.onclick = renameActiveProfile;
 
   if (modal) {
     const overlay = document.getElementById('overlayClose');
@@ -428,7 +552,7 @@ function attachContentListeners() {
     el.onclick = () => {
       if (confirm('Delete this session?')) {
         sessions = sessions.filter(s => s.id !== el.dataset.deleteSession);
-        save(SKEY, sessions);
+        save(sKey(activeProfileId), sessions);
         render();
       }
     };
@@ -440,7 +564,7 @@ function attachContentListeners() {
     el.onclick = () => {
       if (confirm('Delete this PR?')) {
         prs = prs.filter(p => p.id !== el.dataset.deletePr);
-        save(PKEY, prs);
+        save(pKey(activeProfileId), prs);
         render();
       }
     };
@@ -488,7 +612,7 @@ function attachSessionModalListeners() {
     const exists = sessions.some(s => s.id === session.id);
     sessions = exists ? sessions.map(s => s.id === session.id ? session : s) : [session, ...sessions];
     sessions.sort((a,b) => a.date < b.date ? 1 : -1);
-    save(SKEY, sessions);
+    save(sKey(activeProfileId), sessions);
     modal = null;
     render();
   };
@@ -520,7 +644,7 @@ function attachPRModalListeners() {
     const pr = { id: modal.editingId || uid(), exercise: draftPR.exercise.trim(), weight: draftPR.weight, reps: draftPR.reps, date: draftPR.date };
     const exists = prs.some(p => p.id === pr.id);
     prs = exists ? prs.map(p => p.id === pr.id ? pr : p) : [pr, ...prs];
-    save(PKEY, prs);
+    save(pKey(activeProfileId), prs);
     modal = null;
     render();
   };
@@ -539,8 +663,65 @@ render();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      // Case 1: a new version finished installing while this tab was open.
+      reg.addEventListener('updatefound', () => {
+        const newWorker = reg.installing;
+        if (!newWorker) return;
+        newWorker.addEventListener('statechange', () => {
+          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            showUpdateToast(reg);
+          }
+        });
+      });
+
+      // Case 2: a version was already waiting from a previous visit
+      // (e.g. it installed in the background last time you had it open).
+      if (reg.waiting && navigator.serviceWorker.controller) {
+        showUpdateToast(reg);
+      }
+
+      // Proactively re-check for a newer sw.js whenever the app regains
+      // focus, so updates surface quickly instead of waiting on the
+      // browser's own (much lazier) background check schedule.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      });
+      window.addEventListener('focus', () => reg.update().catch(() => {}));
+    }).catch(() => {});
   });
+
+  // Once the new service worker takes control, reload once to serve the
+  // fresh files. The `refreshing` guard stops an infinite reload loop.
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (refreshing) return;
+    refreshing = true;
+    window.location.reload();
+  });
+}
+
+function showUpdateToast(reg) {
+  if (document.getElementById('updateToast')) return;
+  const toast = document.createElement('div');
+  toast.id = 'updateToast';
+  toast.innerHTML = `
+    <div class="msg">
+      <div>A new version is ready</div>
+      <div class="sub3">Your data is safe — this just refreshes the app.</div>
+    </div>
+    <div class="actions">
+      <button id="updateNowBtn">Update</button>
+      <button id="dismissUpdateBtn" aria-label="Dismiss">${ic.x}</button>
+    </div>
+  `;
+  document.body.appendChild(toast);
+  document.getElementById('updateNowBtn').onclick = () => {
+    const waiting = reg.waiting;
+    if (waiting) waiting.postMessage({ type: 'SKIP_WAITING' });
+    toast.remove();
+  };
+  document.getElementById('dismissUpdateBtn').onclick = () => toast.remove();
 }
 </script>
 </body>
