@@ -19,21 +19,11 @@ phones restrict installing PWAs from local files.
 
 ## Put it on the web (free, ~2 minutes) — recommended
 
-### Option A: Netlify Drop (no account needed)
-1. Go to https://app.netlify.com/drop
-2. Drag the whole `standalone` folder onto the page
-3. You'll get a live URL instantly (e.g. `https://random-name.netlify.app`)
-4. Open that URL on your phone
-
-### Option B: GitHub Pages
+### GitHub Pages
 1. Create a new GitHub repo and upload all files in this folder (`index.html`,
    `manifest.json`, `sw.js`, `icons/`)
 2. Repo Settings → Pages → set source to the `main` branch, root folder
 3. GitHub gives you a URL like `https://yourname.github.io/repo-name/`
-
-### Option C: Vercel
-1. https://vercel.com → New Project → drag and drop the folder (or connect the repo)
-2. Deploy, then open the given URL
 
 ## Install it as an app on your phone
 
